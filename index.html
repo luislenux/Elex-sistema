@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ELEX - Web App</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-900 text-white min-h-screen flex flex-col justify-between">
+
+    <main class="container mx-auto px-4 py-8 max-w-md">
+        <header class="text-center mb-8">
+            <h1 class="text-3xl font-bold tracking-wider text-emerald-400">ELEX PORTAL</h1>
+            <p class="text-slate-400 text-sm">Plataforma de Recompensas</p>
+        </header>
+
+        <!-- Ecrã de Autenticação -->
+        <div id="auth-screen" class="bg-slate-800 p-6 rounded-xl shadow-lg border border-slate-700">
+            <h2 class="text-xl font-semibold mb-4 text-center">Entrar ou Criar Conta</h2>
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-xs uppercase text-slate-400 mb-1">Utilizador</label>
+                    <input type="text" id="authUser" class="w-full bg-slate-900 border border-slate-700 rounded p-3 text-white focus:outline-none focus:border-emerald-500" placeholder="Seu nome de usuário">
+                </div>
+                <div>
+                    <label class="block text-xs uppercase text-slate-400 mb-1">Palavra-passe</label>
+                    <input type="password" id="authPass" class="w-full bg-slate-900 border border-slate-700 rounded p-3 text-white focus:outline-none focus:border-emerald-500" placeholder="Sua senha">
+                </div>
+                <button onclick="autenticar()" class="w-full bg-emerald-500 hover:bg-emerald-600 font-semibold py-3 rounded text-slate-950 transition">
+                    Entrar / Registar
+                </button>
+            </div>
+        </div>
+
+        <!-- Painel do Utilizador -->
+        <div id="app-screen" class="hidden space-y-6">
+            <div class="bg-slate-800 p-6 rounded-xl shadow-lg border border-slate-700 text-center">
+                <span class="text-xs uppercase text-slate-400 tracking-wider">Sua Conta</span>
+                <h3 id="userDisplay" class="text-lg font-bold text-emerald-400 mb-4">--</h3>
+
+                <div class="grid grid-cols-2 gap-4 my-4 p-4 bg-slate-900 rounded-lg border border-slate-700/50">
+                    <div>
+                        <span class="text-xs text-slate-400 block">Pontos ELEX</span>
+                        <span id="pontosDisplay" class="text-xl font-bold text-yellow-400">0</span>
+                    </div>
+                    <div>
+                        <span class="text-xs text-slate-400 block">Saldo Acumulado</span>
+                        <span id="saldoDisplay" class="text-xl font-bold text-emerald-400">R$ 0.00</span>
+                    </div>
+                </div>
+
+                <div class="mt-4">
+                    <span class="text-xs text-slate-400 block">Progresso do Ciclo</span>
+                    <span id="progressoDisplay" class="text-2xl font-black text-white">0</span>
+                </div>
+            </div>
+
+            <div class="bg-slate-800 p-6 rounded-xl shadow-lg border border-slate-700 space-y-4">
+                <button onclick="assistirAnuncio(1)" class="w-full bg-blue-600 hover:bg-blue-700 font-semibold py-3 rounded text-white transition shadow">
+                    📺 Ver Anúncio Rápido
+                </button>
+                <button onclick="sair()" class="w-full bg-rose-600/20 hover:bg-rose-600/30 text-rose-400 font-semibold py-2 rounded border border-rose-600/30 transition text-sm">
+                    Terminar Sessão
+                </button>
+            </div>
+        </div>
+    </main>
+
+    <footer class="text-center py-4 text-xs text-slate-500">
+        ELEX System &copy; 2026 - Todos os direitos reservados.
+    </footer>
+
+    <script>
+        const API_URL = '';
+        let currentUser = localStorage.getItem('elex_user') || null;
+
+        window.onload = function() {
+            verificarSessao();
+        };
+
+        function verificarSessao() {
+            if (currentUser) {
+                document.getElementById('auth-screen').classList.add('hidden');
+                document.getElementById('app-screen').classList.remove('hidden');
+                document.getElementById('userDisplay').innerText = `@${currentUser}`;
+                carregarDados();
+            } else {
+                document.getElementById('auth-screen').classList.remove('hidden');
+                document.getElementById('app-screen').classList.add('hidden');
+            }
+        }
+
+        async function autenticar() {
+            const username = document.getElementById('authUser').value.trim();
+            const password = document.getElementById('authPass').value.trim();
+
+            if (!username || !password) {
+                return alert('Preencha o utilizador e a palavra-passe.');
+            }
+
+            try {
+                const res = await fetch(`${API_URL}/api/auth`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ username, password })
+                });
+                const data = await res.json();
+
+                if (data.success) {
+                    currentUser = data.user.username;
+                    localStorage.setItem('elex_user', currentUser);
+                    verificarSessao();
+                } else {
+                    alert(data.message || 'Erro na autenticação.');
+                }
+            } catch (err) {
+                alert('Erro de ligação ao servidor.');
+            }
+        }
+
+        function sair() {
+            localStorage.removeItem('elex_user');
+            currentUser = null;
+            verificarSessao();
+        }
+
+        async function carregarDados() {
+            if (!currentUser) return;
+            try {
+                const res = await fetch(`${API_URL}/api/user?username=${encodeURIComponent(currentUser)}`);
+                const data = await res.json();
+                if (res.ok) {
+                    document.getElementById('pontosDisplay').innerText = data.pontos || 0;
+                    document.getElementById('saldoDisplay').innerText = `R$ ${(data.saldo || 0).toFixed(4)}`;
+                    document.getElementById('progressoDisplay').innerText = data.progressoCiclo || 0;
+                }
+            } catch (err) {
+                console.error('Erro ao carregar dados:', err);
+            }
+        }
+
+        async function assistirAnuncio(qtd) {
+            if (!currentUser) return;
+            try {
+                const res = await fetch(`${API_URL}/api/assistir`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ username: currentUser, progressoInc: qtd })
+                });
+                const data = await res.json();
+                if (data.success) {
+                    document.getElementById('pontosDisplay').innerText = data.pontos || 0;
+                    document.getElementById('saldoDisplay').innerText = `R$ ${(data.saldo || 0).toFixed(4)}`;
+                    document.getElementById('progressoDisplay').innerText = data.progressoCiclo || 0;
+                } else {
+                    alert(data.message || 'Erro ao processar.');
+                }
+            } catch (err) {
+                alert('Erro ao processar anúncio.');
+            }
+        }
+    </script>
+</body>
+</html>
